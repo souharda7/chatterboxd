@@ -1,21 +1,19 @@
 import { useEffect, useState } from "react";
 import { getCurrentUser } from "./api";
 import { createSocket } from "./socket";
+import { useTheme } from "./theme";
 import AuthForm from "./components/AuthForm";
-import Lobby from "./components/Lobby";
-import ChatRoom from "./components/ChatRoom";
+import Workspace from "./components/Workspace";
+import Wordmark from "./components/Wordmark";
 import "./App.css";
 
 export default function App() {
-  // Using sessionStorage lets you log in as two different users in two browser tabs.
-  // Switch to localStorage if you want a single login shared across all tabs.
+  const { theme, toggleTheme } = useTheme();
   const [token, setToken] = useState(() => sessionStorage.getItem("token") || "");
   const [user, setUser] = useState(null);
-  const [activeRoom, setActiveRoom] = useState(null);
   const [socket, setSocket] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(Boolean(token));
 
-  // Verify saved token on page reload
   useEffect(() => {
     if (!token || user) {
       setCheckingAuth(false);
@@ -45,7 +43,6 @@ export default function App() {
     };
   }, [token, user]);
 
-  // Connect Socket.IO once authenticated; disconnect on logout
   useEffect(() => {
     if (!token || !user) return;
 
@@ -67,41 +64,37 @@ export default function App() {
 
   function handleLogout() {
     sessionStorage.removeItem("token");
-    setActiveRoom(null);
     setUser(null);
     setToken("");
   }
 
   if (checkingAuth) {
     return (
-      <div className="app-shell">
-        <div className="card auth-card">
-          <p className="muted">Restoring session...</p>
-        </div>
+      <div className="splash">
+        <Wordmark size="lg" />
+        <p className="splash-note">Restoring your session</p>
       </div>
     );
   }
 
+  if (!user) {
+    return (
+      <AuthForm
+        onAuthSuccess={handleAuthSuccess}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+    );
+  }
+
   return (
-    <div className="app-shell">
-      {!user ? (
-        <AuthForm onAuthSuccess={handleAuthSuccess} />
-      ) : activeRoom && socket ? (
-        <ChatRoom
-          token={token}
-          user={user}
-          room={activeRoom}
-          socket={socket}
-          onLeave={() => setActiveRoom(null)}
-        />
-      ) : (
-        <Lobby
-          token={token}
-          user={user}
-          onEnterRoom={(room) => setActiveRoom(room)}
-          onLogout={handleLogout}
-        />
-      )}
-    </div>
+    <Workspace
+      token={token}
+      user={user}
+      socket={socket}
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      onLogout={handleLogout}
+    />
   );
 }
