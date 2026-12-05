@@ -158,6 +158,26 @@ kbd {
   border-color: var(--text);
 }
 
+.btn-danger-outline {
+  border-color: var(--danger-line);
+  color: var(--danger-text);
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--danger-bg);
+}
+
+.btn-danger {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-text);
+  color: var(--on-accent);
+}
+
 .btn-small {
   height: 32px;
   padding: 0 0.75rem;
@@ -681,12 +701,13 @@ kbd {
 }
 
 .chat-top {
-  height: 60px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0 clamp(1rem, 3vw, 2rem);
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 0.5rem clamp(1rem, 3vw, 2rem);
   border-bottom: 1px solid var(--line);
 }
 

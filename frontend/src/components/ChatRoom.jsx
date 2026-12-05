@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getRoomMessages } from "../api";
+import { deleteRoom, getRoomMessages } from "../api";
 import { dayLabel, formatTime } from "./format";
 
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
 
-export default function ChatRoom({ token, user, room, socket, onLeave }) {
+export default function ChatRoom({ token, user, room, socket, onLeave, onDeleted }) {
   const [messages, setMessages] = useState([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [text, setText] = useState("");
@@ -12,6 +12,8 @@ export default function ChatRoom({ token, user, room, socket, onLeave }) {
   const [connected, setConnected] = useState(socket.connected);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
@@ -176,6 +178,19 @@ export default function ChatRoom({ token, user, room, socket, onLeave }) {
     }
   }
 
+  async function handleDeleteRoom() {
+    setError("");
+    setDeleting(true);
+    try {
+      await deleteRoom(token, room.code);
+      onDeleted(room.code);
+    } catch (err) {
+      setError(err.message);
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  }
+
   const hasMessages = messages.some((m) => !m.system);
 
   return (
@@ -200,6 +215,34 @@ export default function ChatRoom({ token, user, room, socket, onLeave }) {
           <button type="button" className="btn btn-small btn-outline" onClick={handleCopyCode}>
             {copied ? "Copied" : "Copy code"}
           </button>
+          {confirmDelete ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-small btn-danger"
+                onClick={handleDeleteRoom}
+                disabled={deleting}
+              >
+                {deleting ? "Deleting" : "Confirm"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-small btn-outline"
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-small btn-danger-outline"
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete
+            </button>
+          )}
         </div>
       </header>
 

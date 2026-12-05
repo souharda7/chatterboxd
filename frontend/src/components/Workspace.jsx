@@ -11,6 +11,7 @@ export default function Workspace({ token, user, socket, theme, onToggleTheme, o
   const [roomsError, setRoomsError] = useState("");
   const [activeRoom, setActiveRoom] = useState(null);
   const [filter, setFilter] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -29,9 +30,34 @@ export default function Workspace({ token, user, socket, theme, onToggleTheme, o
     };
   }, [token]);
 
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleRoomDeleted = ({ code, deleted_by }) => {
+      setRooms((prev) => prev.filter((r) => r.code !== code));
+      if (activeRoom?.code === code) {
+        setActiveRoom(null);
+        if (deleted_by && deleted_by !== user.username) {
+          setNotice(`"${activeRoom.name}" was deleted by ${deleted_by}.`);
+        }
+      }
+    };
+
+    socket.on("room_deleted", handleRoomDeleted);
+    return () => {
+      socket.off("room_deleted", handleRoomDeleted);
+    };
+  }, [socket, activeRoom, user.username]);
+
   function openRoom(room) {
+    setNotice("");
     setRooms((prev) => (prev.some((r) => r.id === room.id) ? prev : [room, ...prev]));
     setActiveRoom(room);
+  }
+
+  function handleRoomDeletedLocally(code) {
+    setRooms((prev) => prev.filter((r) => r.code !== code));
+    setActiveRoom((current) => (current?.code === code ? null : current));
   }
 
   const query = filter.trim().toLowerCase();
@@ -135,19 +161,25 @@ export default function Workspace({ token, user, socket, theme, onToggleTheme, o
               room={activeRoom}
               socket={socket}
               onLeave={() => setActiveRoom(null)}
+              onDeleted={handleRoomDeletedLocally}
             />
           ) : (
             <p className="main-note">Connecting</p>
           )
         ) : (
-          <Home token={token} onOpenRoom={openRoom} />
+          <Home
+            token={token}
+            onOpenRoom={openRoom}
+            notice={notice}
+            onDismissNotice={() => setNotice("")}
+          />
         )}
       </main>
     </div>
   );
 }
 
-function Home({ token, onOpenRoom }) {
+function Home({ token, onOpenRoom, notice, onDismissNotice }) {
   const [joinCode, setJoinCode] = useState("");
   const [roomName, setRoomName] = useState("");
   const [busy, setBusy] = useState("");
@@ -187,6 +219,15 @@ function Home({ token, onOpenRoom }) {
             Join someone else's room with their code, or open a new one and send yours.
           </p>
         </div>
+
+        {notice && (
+          <p className="form-error" role="status">
+            <span>{notice}</span>
+            <button type="button" className="text-btn" onClick={onDismissNotice}>
+              Dismiss
+            </button>
+          </p>
+        )}
 
         {error && (
           <p className="form-error" role="alert">

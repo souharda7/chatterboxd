@@ -63,3 +63,10 @@ export function getMyRooms(token) {
 export function getRoomMessages(token, code) {
   return request(`/api/rooms/${encodeURIComponent(code)}/messages`, { token });
 }
+
+export function deleteRoom(token, code) {
+  return request(`/api/rooms/${encodeURIComponent(code)}`, {
+    method: "DELETE",
+    token,
+  });
+}

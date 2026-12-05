@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-
+from backend.sockets.chat import sio
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.models.chat import Message, Room, RoomMember, User
@@ -129,3 +129,47 @@ async def get_room_messages(
         )
         for m in messages
     ]
+
+@router.delete('/{code}')
+async def delete_room(
+    code: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    normalized_code = code.strip().upper()
+    room_res = await db.execute(select(Room).where(Room.code == normalized_code))
+    room = room_res.scalar_one_or_none()
+
+    if not room :
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Room not found',
+        )
+
+    member_res = await db.execute(
+        select(RoomMember).where(
+            RoomMember.room_id == room.id,
+            RoomMember.user_id == current_user.id,
+        )
+    )
+
+    if not member_res.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='You are not a member of this room',
+        )
+
+    # if room.created_by != current_user.id:
+    #     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the creator can delete this room")
+
+    room_code = room.code
+    await db.delete(room)
+    await db.commit()
+
+    await sio.emit(
+        'room_deleted',
+        {'code': room_code, 'deleted_by': current_user.username},
+        room=room_code,
+    )
+
+    await sio.close_room(room_code)
+
+    return {'ok': True, 'code': room_code}
