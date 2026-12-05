@@ -29,11 +29,22 @@ export function registerUser(username, password) {
   });
 }
 
-export function loginUser(username, password) {
-  return request("/api/auth/login", {
+export async function loginUser(username, password) {
+  const body = new URLSearchParams({ username, password });
+  const res = await fetch(`${API_URL}/api/auth/login`, {
     method: "POST",
-    body: { username, password },
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
   });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = Array.isArray(data.detail)
+      ? data.detail.map((d) => d.msg).join(", ")
+      : data.detail || `Request failed (${res.status})`;
+    throw new Error(detail);
+  }
+  return data;
 }
 
 export function getCurrentUser(token) {
